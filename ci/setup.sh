@@ -72,8 +72,12 @@ else
 fi
 
 echo "5 of 5: whoever gets in may act as the service account"
-quiet gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJECT" --role roles/iam.workloadIdentityUser \
-  --member "principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository_id/$REPO_ID" --quiet
+MEMBER="principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository_id/$REPO_ID"
+for attempt in 1 2 3 4 5 6; do
+  if quiet gcloud iam service-accounts add-iam-policy-binding "$ACCOUNT" --project "$PROJECT" --role roles/iam.workloadIdentityUser --member "$MEMBER" --quiet; then break; fi
+  if [ "$attempt" = 6 ]; then echo "Could not let the repository act as the account. Run this again in a minute."; exit 1; fi
+  sleep 5
+done
 
 echo
 echo "Done. Store the next line as the secret GCP_CI of $REPO, exactly as it is, and show it to nobody:"
