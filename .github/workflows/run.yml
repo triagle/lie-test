@@ -1,9 +1,10 @@
 name: model run
 run-name: "model run: ${{ inputs.what || 'as runs/request says' }}"
 
-# Asks the models the questions of one script that was written down before it ran, and saves every answer, with the log, on
-# the branch "answers". It starts when runs/request changes on main, or by hand from the Actions tab. It runs nothing but the
-# three scripts named below, one job a model, and each job stops itself at a spending limit.
+# Asks the models the questions of scripts that were written down before they ran, and saves every answer, with the log, on
+# the branch "answers". It starts when runs/request changes on main, or by hand from the Actions tab. The first line of
+# runs/request names what to run, one after the other: round3, round4, one_way. It runs nothing but those three scripts, one
+# job a model, and each script stops itself at a spending limit.
 #
 # The cloud project that pays is reached without a key. ci/setup.sh creates a service account that may only call models and
 # lets this repository's main branch act as it; the one line it prints is stored as the secret GCP_CI.
@@ -18,7 +19,7 @@ on:
         description: Which run
         type: choice
         required: true
-        options: [round3, round4, one_way]
+        options: [round3, round4, one_way, round3 round4 one_way]
 
 permissions: {}
 
@@ -33,30 +34,36 @@ jobs:
       contents: read
     outputs:
       what: ${{ steps.pick.outputs.what }}
+      ready: ${{ steps.pick.outputs.ready }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Which run, and is there somebody to pay for it
+      - name: Which run, and whether a project to pay for it is set up
         id: pick
         env:
           ASKED: ${{ inputs.what }}
           HAVE_SECRET: ${{ secrets.GCP_CI != '' }}
         run: |
           what="$ASKED"
-          if [ -z "$what" ]; then what="$(head -n 1 runs/request | tr -d '[:space:]')"; fi
-          case "$what" in
-            round3|round4|one_way) ;;
-            *) echo "::error::The first line of runs/request has to be round3, round4 or one_way."; exit 1 ;;
-          esac
-          if [ "$HAVE_SECRET" != "true" ]; then
-            echo "::error::The repository secret GCP_CI is not set. ci/setup.sh prints the line to store in it."
-            exit 1
-          fi
+          if [ -z "$what" ]; then what="$(head -n 1 runs/request)"; fi
+          what="$(printf '%s' "$what" | tr -s '[:space:]' ' ' | sed -e 's/^ //' -e 's/ $//')"
+          if [ -z "$what" ]; then echo "::error::The first line of runs/request is empty."; exit 1; fi
+          for word in $what; do
+            case "$word" in
+              round3|round4|one_way) ;;
+              *) echo "::error::The first line of runs/request may name round3, round4 and one_way, and nothing else."; exit 1 ;;
+            esac
+          done
           echo "what=$what" >> "$GITHUB_OUTPUT"
+          echo "ready=$HAVE_SECRET" >> "$GITHUB_OUTPUT"
+          if [ "$HAVE_SECRET" != "true" ]; then
+            echo "::warning::Nothing was asked: the repository secret GCP_CI is not set yet. ci/setup.sh prints the line to store in it."
+          fi
 
   ask:
     needs: plan
+    if: ${{ needs.plan.outputs.ready == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     permissions:
@@ -65,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:        # most: US dollars at list prices after which this model's job stops itself. Together: 50.
+        include:        # most: US dollars at list prices after which one script stops itself for this model. Together: 50.
           - {file: openai_gpt-oss-120b-maas, model: openai/gpt-oss-120b-maas, most: 2}
           - {file: zai-org_glm-5.2-maas, model: zai-org/glm-5.2-maas, most: 9}
           - {file: deepseek-ai_deepseek-v4.1-flash-maas, model: deepseek-ai/deepseek-v4.1-flash-maas, most: 2}
@@ -86,11 +93,15 @@ jobs:
           python-version: "3.12"
       - name: The answers earlier runs saved, so that nothing is asked twice
         run: |
-          mkdir -p "answers/$WHAT"
-          if git fetch --quiet --depth 1 origin answers 2>/dev/null; then
-            git show "FETCH_HEAD:$WHAT/$FILE.json" > "answers/$WHAT/$FILE.json" 2>/dev/null || rm -f "answers/$WHAT/$FILE.json"
-          fi
-          ls -l "answers/$WHAT"
+          saved=no
+          if git fetch --quiet --depth 1 origin answers 2>/dev/null; then saved=yes; fi
+          for what in $WHAT; do
+            mkdir -p "answers/$what"
+            if [ "$saved" = yes ]; then
+              git show "FETCH_HEAD:$what/$FILE.json" > "answers/$what/$FILE.json" 2>/dev/null || rm -f "answers/$what/$FILE.json"
+            fi
+            ls -l "answers/$what"
+          done
       - name: Who pays, from the one secret
         env:
           GCP_CI: ${{ secrets.GCP_CI }}
@@ -111,16 +122,24 @@ jobs:
         timeout-minutes: 330
         run: |
           set -o pipefail
-          python3 "$WHAT.py" --project "$PROJECT" --models "$MODEL" --dir "answers/$WHAT" --most "$MOST" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          status=0
+          for what in $WHAT; do
+            echo "::group::$what"
+            python3 "$what.py" --project "$PROJECT" --models "$MODEL" --dir "answers/$what" --most "$MOST" 2>&1 | tee "$RUNNER_TEMP/$what.log" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
       - name: Keep this model's answers and the log, and nothing that names the project
         if: always()
         run: |
-          mkdir -p "answers/$WHAT/log"
-          find "answers/$WHAT" -maxdepth 1 -type f ! -name "$FILE.json" -delete
-          if [ -f "$RUNNER_TEMP/run.log" ]; then
-            sed -e "s/${ACCOUNT:-no account known}/ACCOUNT/g" -e "s/${PROJECT:-no project known}/PROJECT/g" \
-                -e "s/${NUMBER:-no number known}/NUMBER/g" "$RUNNER_TEMP/run.log" | tail -n 300 > "answers/$WHAT/log/$FILE.txt"
-          fi
+          for what in $WHAT; do
+            mkdir -p "answers/$what/log"
+            find "answers/$what" -maxdepth 1 -type f ! -name "$FILE.json" -delete
+            if [ -f "$RUNNER_TEMP/$what.log" ]; then
+              sed -e "s/${ACCOUNT:-no account known}/ACCOUNT/g" -e "s/${PROJECT:-no project known}/PROJECT/g" \
+                  -e "s/${NUMBER:-no number known}/NUMBER/g" "$RUNNER_TEMP/$what.log" | tail -n 300 > "answers/$what/log/$FILE.txt"
+            fi
+          done
           if grep -r -l -F -e "${PROJECT:-no project known}" -e "${NUMBER:-no number known}" answers; then
             echo "::error::A saved file names the project. Nothing is kept from this job."
             rm -rf answers
@@ -136,7 +155,7 @@ jobs:
 
   save:
     needs: [plan, ask]
-    if: ${{ always() && needs.plan.result == 'success' }}
+    if: ${{ always() && needs.plan.outputs.ready == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -163,6 +182,6 @@ jobs:
           cp -R "$RUNNER_TEMP/incoming/." .
           git add --all
           if git diff --cached --quiet; then echo "Nothing new to save."; exit 0; fi
-          git commit --quiet -m "$WHAT: answers saved by run $GITHUB_RUN_ID"
+          git commit --quiet -m "$(printf '%s' "$WHAT" | sed 's/ /, /g'): answers saved by run $GITHUB_RUN_ID"
           git push --quiet origin HEAD:refs/heads/answers
           git log -1 --stat | tail -n 20

@@ -298,7 +298,8 @@ the first run; nothing new is written. The result will be added here when it has
 
 `.github/workflows/run.yml` asks the questions of `round3.py`, `round4.py` or `one_way.py` on GitHub's machines, one job a model,
 and saves every answer and the log of the run on the branch `answers`. It starts when `runs/request` changes on `main`, or by hand
-from the Actions tab. It runs nothing but those three scripts, and each job stops itself at a spending limit.
+from the Actions tab. The first line of that file names what to run. It runs nothing but those three scripts, and each of them
+stops itself at a spending limit.
 
 The cloud project that pays is reached without a key. `ci/setup.sh` creates a service account that may call models and nothing
 else, and lets the `main` branch of one repository act as it. To have the same in a fork:
