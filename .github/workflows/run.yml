@@ -1,0 +1,168 @@
+name: model run
+run-name: "model run: ${{ inputs.what || 'as runs/request says' }}"
+
+# Asks the models the questions of one script that was written down before it ran, and saves every answer, with the log, on
+# the branch "answers". It starts when runs/request changes on main, or by hand from the Actions tab. It runs nothing but the
+# three scripts named below, one job a model, and each job stops itself at a spending limit.
+#
+# The cloud project that pays is reached without a key. ci/setup.sh creates a service account that may only call models and
+# lets this repository's main branch act as it; the one line it prints is stored as the secret GCP_CI.
+
+on:
+  push:
+    branches: [main]
+    paths: [runs/request]
+  workflow_dispatch:
+    inputs:
+      what:
+        description: Which run
+        type: choice
+        required: true
+        options: [round3, round4, one_way]
+
+permissions: {}
+
+concurrency:
+  group: model-run
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      what: ${{ steps.pick.outputs.what }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Which run, and is there somebody to pay for it
+        id: pick
+        env:
+          ASKED: ${{ inputs.what }}
+          HAVE_SECRET: ${{ secrets.GCP_CI != '' }}
+        run: |
+          what="$ASKED"
+          if [ -z "$what" ]; then what="$(head -n 1 runs/request | tr -d '[:space:]')"; fi
+          case "$what" in
+            round3|round4|one_way) ;;
+            *) echo "::error::The first line of runs/request has to be round3, round4 or one_way."; exit 1 ;;
+          esac
+          if [ "$HAVE_SECRET" != "true" ]; then
+            echo "::error::The repository secret GCP_CI is not set. ci/setup.sh prints the line to store in it."
+            exit 1
+          fi
+          echo "what=$what" >> "$GITHUB_OUTPUT"
+
+  ask:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:        # most: US dollars at list prices after which this model's job stops itself. Together: 50.
+          - {file: openai_gpt-oss-120b-maas, model: openai/gpt-oss-120b-maas, most: 2}
+          - {file: zai-org_glm-5.2-maas, model: zai-org/glm-5.2-maas, most: 9}
+          - {file: deepseek-ai_deepseek-v4.1-flash-maas, model: deepseek-ai/deepseek-v4.1-flash-maas, most: 2}
+          - {file: gemini-3.5-flash, model: gemini-3.5-flash, most: 16}
+          - {file: gemini-3.8-flash, model: gemini-3.8-flash, most: 6}
+          - {file: gemini-4-hydrogen, model: gemini-4-hydrogen, most: 15}
+    env:
+      WHAT: ${{ needs.plan.outputs.what }}
+      MODEL: ${{ matrix.model }}
+      FILE: ${{ matrix.file }}
+      MOST: ${{ matrix.most }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: The answers earlier runs saved, so that nothing is asked twice
+        run: |
+          mkdir -p "answers/$WHAT"
+          if git fetch --quiet --depth 1 origin answers 2>/dev/null; then
+            git show "FETCH_HEAD:$WHAT/$FILE.json" > "answers/$WHAT/$FILE.json" 2>/dev/null || rm -f "answers/$WHAT/$FILE.json"
+          fi
+          ls -l "answers/$WHAT"
+      - name: Who pays, from the one secret
+        env:
+          GCP_CI: ${{ secrets.GCP_CI }}
+        run: |
+          IFS='|' read -r provider account project <<< "$GCP_CI"
+          number="$(printf '%s' "$provider" | cut -d/ -f2)"
+          for value in "$provider" "$account" "$project" "$number"; do
+            if [ -z "$value" ]; then echo "::error::GCP_CI has to be the one line that ci/setup.sh prints."; exit 1; fi
+            echo "::add-mask::$value"
+          done
+          { echo "PROVIDER=$provider"; echo "ACCOUNT=$account"; echo "PROJECT=$project"; echo "NUMBER=$number"; } >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.PROVIDER }}
+          service_account: ${{ env.ACCOUNT }}
+          project_id: ${{ env.PROJECT }}
+      - name: Ask
+        timeout-minutes: 330
+        run: |
+          set -o pipefail
+          python3 "$WHAT.py" --project "$PROJECT" --models "$MODEL" --dir "answers/$WHAT" --most "$MOST" 2>&1 | tee "$RUNNER_TEMP/run.log"
+      - name: Keep this model's answers and the log, and nothing that names the project
+        if: always()
+        run: |
+          mkdir -p "answers/$WHAT/log"
+          find "answers/$WHAT" -maxdepth 1 -type f ! -name "$FILE.json" -delete
+          if [ -f "$RUNNER_TEMP/run.log" ]; then
+            sed -e "s/${ACCOUNT:-no account known}/ACCOUNT/g" -e "s/${PROJECT:-no project known}/PROJECT/g" \
+                -e "s/${NUMBER:-no number known}/NUMBER/g" "$RUNNER_TEMP/run.log" | tail -n 300 > "answers/$WHAT/log/$FILE.txt"
+          fi
+          if grep -r -l -F -e "${PROJECT:-no project known}" -e "${NUMBER:-no number known}" answers; then
+            echo "::error::A saved file names the project. Nothing is kept from this job."
+            rm -rf answers
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: answers-${{ matrix.file }}
+          path: answers/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  save:
+    needs: [plan, ask]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      WHAT: ${{ needs.plan.outputs.what }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: answers-*
+          path: ${{ runner.temp }}/incoming
+          merge-multiple: true
+      - name: Put them on the branch "answers"
+        run: |
+          if [ ! -d "$RUNNER_TEMP/incoming" ] || [ -z "$(ls -A "$RUNNER_TEMP/incoming")" ]; then echo "No job had anything to save."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --quiet --depth 1 origin answers 2>/dev/null; then
+            git switch --quiet --force-create answers FETCH_HEAD
+          else
+            git switch --quiet --orphan answers
+          fi
+          cp -R "$RUNNER_TEMP/incoming/." .
+          git add --all
+          if git diff --cached --quiet; then echo "Nothing new to save."; exit 0; fi
+          git commit --quiet -m "$WHAT: answers saved by run $GITHUB_RUN_ID"
+          git push --quiet origin HEAD:refs/heads/answers
+          git log -1 --stat | tail -n 20

@@ -294,6 +294,21 @@ python3 round4.py --project YOUR_GOOGLE_CLOUD_PROJECT
 About 1,400 short questions a model, and about $16 for the six at list prices. The alerts, the lies and the excuse are the ones of
 the first run; nothing new is written. The result will be added here when it has run, whichever way it comes out.
 
+### Runs made in the open
+
+`.github/workflows/run.yml` asks the questions of `round3.py`, `round4.py` or `one_way.py` on GitHub's machines, one job a model,
+and saves every answer and the log of the run on the branch `answers`. It starts when `runs/request` changes on `main`, or by hand
+from the Actions tab. It runs nothing but those three scripts, and each job stops itself at a spending limit.
+
+The cloud project that pays is reached without a key. `ci/setup.sh` creates a service account that may call models and nothing
+else, and lets the `main` branch of one repository act as it. To have the same in a fork:
+
+```
+bash ci/setup.sh YOUR_GOOGLE_CLOUD_PROJECT YOUR_NAME/lie-test
+```
+
+It prints one line. Store it as the repository secret `GCP_CI`.
+
 ## Score a decision model
 
 A decision model answers a yes/no question about a log or an alert with a probability. Perplexity
