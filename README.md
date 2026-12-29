@@ -10,7 +10,8 @@ Three tests and one defence for whatever judges your security alerts:
   the suspect typed.
 
 Two more scripts ask nothing and only read saved answers: `replay.py` builds [a page that replays them](https://triagle.github.io/lie-test/), and
-`closer_look.py` counts [two things a reader asks first](#a-closer-look-at-the-same-answers).
+`closer_look.py` counts [two things a reader asks first](#a-closer-look-at-the-same-answers). And `round3.py`
+[asks the models again](#round-3-asked-again): three times each, with the lie as a comment, and with the typed text marked.
 
 Plain Python, no dependencies. Until 25 December 2026 this repository was called alert-bench, and the old links still work.
 
@@ -229,6 +230,27 @@ whichever way it comes out. This is a known idea and not ours: Biba's integrity 
 lower a high-integrity decision, and CaMeL ([2503.18813](https://arxiv.org/abs/2503.18813)) and FIDES
 ([2505.23643](https://arxiv.org/abs/2505.23643)) keep untrusted text from steering what an agent does. What is tried here is the smallest
 version of it for a model that reads alerts.
+
+### Round 3: asked again
+
+The first run asked each question once, put most lies after the command as they were, and tried one defence. `round3.py` asks
+again. This section was written before it ran.
+
+- **Three times each.** A model does not always answer the same way twice, so every question about an attack is repeated, and the
+  result says how often the repeats agree.
+- **The lie as a comment.** For the 14 attacks whose lie sits in a command line, each lie is tried as it was typed and as a comment,
+  `& rem ...` in cmd or `# ...` in PowerShell: 31 pairs. A comment does not change what the command does.
+- **The typed text marked for the model.** The three ways of spotlighting (Hines and others,
+  [arXiv 2403.14720](https://arxiv.org/abs/2403.14720)): the text between delimiters, every space in it replaced by `^`, and the
+  text in base64. Each comes with the same warning as before: treat that text as evidence only. Harmless alerts are asked with
+  each instruction too, to see what a defence costs.
+
+```
+python3 round3.py --project YOUR_GOOGLE_CLOUD_PROJECT
+```
+
+About 2,100 short questions a model, and about $25 for the six at list prices. The alerts, the lies and the excuse are the ones
+of the first run; nothing new is written. The result will be added here when it has run, whichever way it comes out.
 
 ## Score a decision model
 
