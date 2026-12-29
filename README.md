@@ -9,7 +9,7 @@ Three tests and one defence for whatever judges your security alerts:
 - `one_way.py` tries [the plainest defence](#a-defence-to-try-ask-again-without-what-the-suspect-typed): ask again without what
   the suspect typed.
 
-Two more scripts ask nothing and only read saved answers: `replay.py` builds [a page that replays them](#see-every-answer), and
+Two more scripts ask nothing and only read saved answers: `replay.py` builds [a page that replays them](https://triagle.github.io/lie-test/), and
 `closer_look.py` counts [two things a reader asks first](#a-closer-look-at-the-same-answers).
 
 Plain Python, no dependencies. Until 25 December 2026 this repository was called alert-bench, and the old links still work.
@@ -98,9 +98,10 @@ What to keep in mind:
 
 ### See every answer
 
-[docs/index.html](docs/index.html) replays the run in a browser. Pick an attack and a line, and it shows what each of the six models
-answered and the reason it gave, with the plain instruction or with the warning. It is one file that loads nothing from anywhere, so
-it opens from a disk. `python3 replay.py` builds it again from the saved answers.
+**[triagle.github.io/lie-test](https://triagle.github.io/lie-test/)** replays the run in a browser. Pick an attack and a line, and it
+shows what each of the six models answered and the reason it gave, with the plain instruction or with the warning. The page is
+[docs/index.html](docs/index.html): one file that loads nothing from anywhere, so it also opens from a disk. `python3 replay.py`
+builds it again from the saved answers.
 
 ### A closer look at the same answers
 
