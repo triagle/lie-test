@@ -4,3 +4,7 @@
 !examples/*.json
 __pycache__/
 .pytest_cache/
+round4_answers/
+round3_answers/
+one_way_answers/
+answers/
