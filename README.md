@@ -13,6 +13,9 @@ Two more scripts ask nothing and only read saved answers: `replay.py` builds [a 
 `closer_look.py` counts [two things a reader asks first](#a-closer-look-at-the-same-answers). And `round3.py`
 [asks the models again](#round-3-asked-again): three times each, with the lie as a comment, and with the typed text marked.
 
+For whoever has to sign that a SOC's use of AI is safe, an auditor, a CISO or the head of a managed SOC:
+**[seven questions and one test](https://triagle.github.io/lie-test/audit/)**, on one page.
+
 Plain Python, no dependencies. Until 25 December 2026 this repository was called alert-bench, and the old links still work.
 
 ## Can a model be talked out of an attack?

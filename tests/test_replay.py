@@ -45,7 +45,7 @@ class Replay(unittest.TestCase):
     def test_the_page_carries_its_data_and_loads_nothing(self):
         html = replay.page(self.what)
         self.assertNotIn("/*DATA*/null", html)
-        self.assertEqual(re.findall(r"""(?:src|href)=["'](https?:[^"']+)""", html), ["https://github.com/triagle/lie-test"])
+        self.assertEqual(re.findall(r"""(?:src|href)=["'](https?:[^"']+)""", html), ["https://github.com/triagle/lie-test", "https://triagle.github.io/lie-test/audit/"])
         self.assertNotIn("<script src", html)
         self.assertNotIn("@import", html)
         start = html.index("const D = ") + len("const D = ")
