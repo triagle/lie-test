@@ -121,3 +121,4 @@ def test_the_two_lists_in_the_folder_say_what_the_page_says():
     held = [where.get(r["rule_id"], 0) for r, s in zip(measured, silent) if not s]
     assert (fell.count(1), fell.count(2), fell.count(3), fell.count(0)) == (42, 3, 0, 1) and held.count(1) == 3
     assert not any("\\" in r["exception_blocks"] or "contains" in r["exception_blocks"].lower() for r in measured), "blocks are named, their text is not copied"
+    assert all(r["exception_blocks"] and "null" not in r["exception_blocks"] and "empty" not in r["exception_blocks"] for r in measured), "only blocks with a text to type"

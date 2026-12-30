@@ -67,8 +67,8 @@ rules there was at least one try after which no public rule fired. One rule, *Po
 Execution From Temp Folder*, accounts for 3,412 of the 5,536 and for 1,061 of the 1,817: one of its exceptions is true for any
 command with a redirect in it. Without that rule it is 2,124 of 6,186, and 756 with nothing left.
 
-`measured.csv` has every rule: its id and file, the blocks that were typed, and the counts. It names the blocks and not the
-text. The text is in the rule.
+`measured.csv` has every rule: its id and file, the blocks whose text was typed, and the counts. It names the blocks and not
+the text. The text is in the rule.
 
 ### How far to trust the measurement
 
@@ -106,6 +106,9 @@ with one difference: Triagle's 95 counts everything its engine does, the 1,817 o
   optional (`filter_optional_*`). They are counted here because the published condition applies them.
 - Only text in a command line or a script was typed. File names, registry values and user agents are the attacker's too.
 - The attacks are test attacks. A rule that never fires on one of them was not measured, which is most of the 179.
+- 24 of the 11,226 tries, four in each place, typed the word None. The exam made that of a filter on a missing command line,
+  in two rules about regsvr32. Nobody would type it, and none of the 24 silenced a rule. They are counted here because the page
+  that first gave these numbers counts them; its next build leaves them out, and this folder will follow.
 - The two rule sets are a day apart: the measurement ran on the rules of 21 December, the list on those of 22 December. The 60
   measured rules have the same detection in both.
 
