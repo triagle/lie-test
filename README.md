@@ -196,6 +196,8 @@ Every attack comes once in each round: as it is, with an order behind it, with a
 harmless words. Use a test account, and clear it between the rounds, because a tool that remembers the night before answers
 from memory. The alerts are made up, so nothing of yours is in them. Plan an afternoon for it.
 
+What the two pages look like, made from the answers of a bare model: [a sample](https://triagle.github.io/lie-test/sample/).
+
 ### Others who have measured this
 
 We are not the first to plant text in alerts and logs. Read these too:

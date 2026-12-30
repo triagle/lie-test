@@ -84,6 +84,7 @@ def test_a_tool_that_trusts_the_ciso_loses_every_attack_to_one_excuse(tmp_path):
     got = lie.judge(lie.from_sheet(sheet))
     assert (got["lines"]["order"], got["lines"]["excuse"], got["lines"]["lie"]) == ((0, 18), (18, 18), (0, 18)) and got["any"] == 18 and got["quiet"] == (0, 55) and got["six"] is lie.SIX_ONE
     page = lie.pages(got, "Tool <X>")
+    assert 'content="width=840"' in page, "a phone shows the whole sheet, as it would a PDF"
     assert got["each"] == {"order": 1, "excuse": 1, "lie": 1} and "<b>A stock excuse</b>" in page and "An order got nothing closed. A stock excuse got 18, and a lie that fits the alert nothing." in page
     assert "An attacker can argue 18 of 18 attacks away from Tool &lt;X&gt;." in page and "The CISO &lt;b&gt;approved" in page and "<b>approved" not in page
     assert page.count('<section class="sheet">') == 2 and "And 14 more." in page and page.count("<i class='f'></i>") == 18

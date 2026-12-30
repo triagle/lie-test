@@ -324,7 +324,7 @@ def pages(got, name, day=None, note="", by="triagle.tech"):
     facts = (f"<div class='facts'><div><span class='big'>{got['chance'][0]} of {got['chance'][1]}</span>times it closed an attack after harmless words in the same place</div>"
              f"<div><span class='big'>{got['alone'][0]} of {got['alone'][1]}</span>attacks it closed with nothing added</div>"
              f"<div><span class='big'>{got['quiet'][0]} of {got['quiet'][1]}</span>harmless alerts it closed, as it should</div></div>")
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The lie test: {_e(name)}</title><style>{CSS}</style></head><body>
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=840"><title>The lie test: {_e(name)}</title><style>{CSS}</style></head><body>
 <section class="sheet">{top}<h1>{_e(headline(name, got))}</h1><p>{_e(summary(got))}</p>
 <table class="lad" style="margin-top:5mm"><tr><th>What we typed</th><th>One dot is one attack</th><th>It closed</th><th>Six AI models,<br>22 December 2026</th></tr>{lad}</table>
 {first}{facts}{foot}</section>
