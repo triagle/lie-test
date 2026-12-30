@@ -13,7 +13,8 @@ Two more scripts ask nothing and only read saved answers: `replay.py` builds [a 
 `closer_look.py` counts [two things a reader asks first](#a-closer-look-at-the-same-answers). Two more ask the models again, and
 both were written down before they ran: `round3.py` [three times each](#round-3-asked-again), with the lie as a comment and with the
 typed text marked, and `round4.py` [with and without the sensor's own record](#round-4-the-sensors-own-record-with-and-without-it)
-of what started the process.
+of what started the process. The folder `rules/` asks [the same question of rules](rules/README.md): 154 of the public Sigma rules
+carry an exception that the attacker can type.
 
 For whoever has to sign that a SOC's use of AI is safe, an auditor, a CISO or the head of a managed SOC:
 **[seven questions and one test](https://triagle.github.io/lie-test/audit/)**, on one page.
