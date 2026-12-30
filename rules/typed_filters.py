@@ -7,6 +7,9 @@ process can type that text and the rule stays silent. This lists those rules and
 
     python3 typed_filters.py PATH_TO_A_CHECKOUT_OF_SIGMA            prints a summary
     python3 typed_filters.py PATH_TO_A_CHECKOUT_OF_SIGMA --csv out.csv
+    python3 typed_filters.py YOUR_OWN_RULES --known accepted.csv --fail     for a build: fails on a block that is not in accepted.csv
+
+A folder that is not laid out like SigmaHQ's is read whole: every .yml and .yaml file under it that holds a rule.
 
 What it flags: a block that the condition negates, where one alternative of the block asks nothing but that some text is in,
 or at the end of, CommandLine, ScriptBlockText, ContextInfo or Payload (or a pattern not tied to both ends). Where the condition
@@ -197,9 +200,11 @@ def typed_blocks(detection, condition=None):
 
 
 def rules(root):
-    """Every rule file under the rule folders of a checkout: (path, rule)."""
-    for folder in FOLDERS:
-        for where, _, files in os.walk(os.path.join(root, folder)):
+    """Every rule file under the rule folders of a checkout, or under the folder itself where it has none of them: (path, rule)."""
+    tops = [f for f in FOLDERS if os.path.isdir(os.path.join(root, f))] or [""]
+    for folder in tops:
+        for where, inside, files in os.walk(os.path.join(root, folder) if folder else root):
+            inside[:] = sorted(d for d in inside if not d.startswith("."))
             for name in sorted(files):
                 if not name.endswith((".yml", ".yaml")):
                     continue
@@ -227,15 +232,29 @@ def look(root):
     return found, read
 
 
+def new_since(found, known):
+    """The blocks of the first column that an earlier list does not have: [(file, rule id, block)]."""
+    seen = set()
+    with open(known, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            seen.update((row.get("rule_id", ""), block) for block in (row.get("typed") or "").split())
+    return [(r["file"], r["rule_id"], block) for r in found for block in r["typed"].split() if (r["rule_id"], block) not in seen]
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Sigma rules whose exception the attacker can type.")
-    p.add_argument("root", help="a checkout of github.com/SigmaHQ/sigma, or any folder laid out like it")
+    p.add_argument("root", help="a checkout of github.com/SigmaHQ/sigma, or any folder of Sigma rules")
     p.add_argument("--csv", default="", help="write the list here")
+    p.add_argument("--known", default="", help="a list written earlier with --csv: what it has is accepted, and only what is new is named")
+    p.add_argument("--fail", action="store_true", help="end with 1 where typing alone can satisfy a block (with --known: a new one)")
     o = p.parse_args(argv)
-    if not any(os.path.isdir(os.path.join(o.root, f)) for f in FOLDERS):
-        print("No rule folder under %s. Give the top of a checkout of SigmaHQ/sigma." % o.root)
+    if not os.path.isdir(o.root):
+        print("No folder %s." % o.root)
         return 2
     found, read = look(o.root)
+    if not read:
+        print("No Sigma rule under %s." % o.root)
+        return 2
     alone = [r for r in found if r["typed"]]
     by_level = {}
     for r in alone:
@@ -252,7 +271,13 @@ def main(argv=None):
             w.writeheader()
             w.writerows(sorted(found, key=lambda r: r["file"]))
         print("The list is in %s." % o.csv)
-    return 0
+    fresh = [(r["file"], r["rule_id"], block) for r in alone for block in r["typed"].split()]
+    if o.known:
+        fresh = new_since(found, o.known)
+        print("%d of these blocks are not in %s%s" % (len(fresh), o.known, ":" if fresh else "."))
+        for path, _, block in fresh:
+            print("  %s  %s" % (path, block))
+    return 1 if o.fail and fresh else 0
 
 
 if __name__ == "__main__":

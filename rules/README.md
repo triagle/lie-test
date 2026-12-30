@@ -134,6 +134,19 @@ with one difference: Triagle's 95 counts everything its engine does, the 1,817 o
 2. Where only the command line can tell, match the whole command that is expected and not a piece of it anywhere.
 3. Run `typed_filters.py` over a rule set before it ships, and look at each block it names.
 
+## On your own rules
+
+Any folder of Sigma rules will do, whatever its layout.
+
+```
+python3 rules/typed_filters.py path/to/your/rules --csv accepted.csv
+python3 rules/typed_filters.py path/to/your/rules --known accepted.csv --fail
+```
+
+The first call writes down what it finds today. Read it, and change what you want changed. The second call belongs in the
+build: it accepts what the list has, and ends with 1 where a rule has gained a block that typing alone can satisfy. It names
+the file and the block.
+
 ## What this does not show
 
 - No command was run. A line with an exception typed into it may no longer do what the attacker wanted. Text behind the command

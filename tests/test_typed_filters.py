@@ -108,7 +108,35 @@ def test_a_folder_of_rules(tmp_path, capsys):
     assert "7 rules read. 1 have an exception that typing alone can satisfy." in said and "1 more have one that typing satisfies where" in said
     assert "2 more have one that it satisfies only through the parent" in said
     assert [r["file"].split("/")[-1] for r in csv.DictReader(out.open(encoding="utf-8"))] == ["named.yml", "parent.yml", "typed.yml", "words.yml"]
-    assert tf.main([str(tmp_path / "nothing")]) == 2 and "No rule folder" in capsys.readouterr().out
+    assert tf.main([str(tmp_path / "nothing")]) == 2 and "No folder" in capsys.readouterr().out
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert tf.main([str(empty)]) == 2 and "No Sigma rule under" in capsys.readouterr().out
+
+
+def test_a_team_runs_it_on_its_own_rules_in_a_build(tmp_path, capsys):
+    """Any layout is read; what was accepted once stays accepted; a new block of that kind fails the build."""
+    mine = tmp_path / "detections" / "endpoint"
+    mine.mkdir(parents=True)
+    (tmp_path / "detections" / ".git").mkdir()
+    (tmp_path / "detections" / ".git" / "config.yml").write_text(rule({"selection": {"CommandLine|contains": "x"}, "filter": {"CommandLine|contains": "y"},
+                                                                       "condition": "selection and not filter"}))
+    (mine / "old.yaml").write_text(rule({"selection": {"Image|endswith": "\\x.exe"}, "filter_main_a": {"CommandLine|contains": "C:\\Program Files\\"},
+                                         "condition": "selection and not 1 of filter_main_*"}))
+    (mine / "fine.yml").write_text(rule({"selection": {"CommandLine|contains": "x"}, "condition": "selection"}, id="00000000-0000-0000-0000-000000000002"))
+    (mine / "notes.yml").write_text("just: notes\n")
+    root, accepted = str(tmp_path / "detections"), str(tmp_path / "accepted.csv")
+    assert tf.main([root, "--fail"]) == 1 and "2 rules read. 1 have an exception" in capsys.readouterr().out, "a hidden folder is not read"
+    assert tf.main([root, "--csv", accepted]) == 0 and tf.main([root, "--known", accepted, "--fail"]) == 0
+    assert "0 of these blocks are not in" in capsys.readouterr().out
+    (mine / "new.yml").write_text(rule({"selection": {"Image|endswith": "\\y.exe"}, "filter_optional_tool": {"CommandLine|contains": "\\tool\\"},
+                                        "condition": "selection and not 1 of filter_optional_*"}, id="00000000-0000-0000-0000-000000000003"))
+    (mine / "old.yaml").write_text(rule({"selection": {"Image|endswith": "\\x.exe"}, "filter_main_a": {"CommandLine|contains": "C:\\Program Files\\"},
+                                         "filter_main_b": {"CommandLine|contains": "setup"}, "condition": "selection and not 1 of filter_main_*"}))
+    assert tf.main([root, "--known", accepted, "--fail"]) == 1
+    said = capsys.readouterr().out
+    assert "2 of these blocks are not in" in said and "endpoint/new.yml  filter_optional_tool" in said and "endpoint/old.yaml  filter_main_b" in said
+    assert "filter_main_a" not in said and tf.main([root, "--known", accepted]) == 0
 
 
 def test_the_two_lists_in_the_folder_say_what_the_page_says():
