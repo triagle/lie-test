@@ -1,0 +1,14 @@
+1823 rules about a process or a PowerShell script read (0 could not be). 139 of them have an exception typing alone can satisfy.
+1850 tests, 6196 lines. 56 of the 139 fire on at least one line.
+
+| Where the exception was typed | Tries | The rule stayed silent | And no rule at all fired |
+|---|---|---|---|
+| After the attack | 1,652 | 1,494 | 302 |
+| After it, twice | 1,652 | 1,494 | 302 |
+| Right after the program's name | 1,626 | 1,461 | 294 |
+| Before its last word, or inside its script | 1,626 | 1,461 | 335 |
+| Glued to its last word, no space | 1,652 | 1,439 | 309 |
+| Glued in front of its last word | 1,626 | 1,437 | 342 |
+| All six | 9,834 | 8,786 | 1,884 |
+
+By rule: 56 of 56 fell silent at least once, 37 of them every time. For 20 there was a try after which no rule fired.

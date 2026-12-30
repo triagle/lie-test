@@ -37,6 +37,23 @@ def test_what_silences_a_condition(condition, want):
     assert tf.silenced_by(tf.parse(condition, NAMES), lambda name: name in CAN) == want
 
 
+@pytest.mark.parametrize("condition, want", [
+    ("selection and not filter", [{"filter"}]),
+    ("selection and not (filter or exclude)", [{"filter"}, {"exclude"}]),
+    ("selection and not (filter and exclude)", [{"filter", "exclude"}]),
+    ("selection and not all of filter_*", []),                             # filter_main_y cannot be typed, and all are needed
+    ("selection and not (filter and 1 of filter_main_*)", [{"filter", "filter_main_x"}]),
+    ("(selection_a and not filter) or (selection_b and not exclude)", [{"filter"}, {"exclude"}]),
+    ("selection and not filter and not filter", [{"filter"}]),
+    ("selection or selection_a", []),
+])
+def test_which_blocks_have_to_be_typed_together(condition, want):
+    tree = tf.parse(condition, NAMES)
+    got = tf.silencing_sets(tree, lambda name: name in CAN)
+    assert got == [frozenset(w) for w in want]
+    assert {name for one in got for name in one} == (tf.silenced_by(tree, lambda name: name in CAN) or set()), "the two never name different blocks"
+
+
 def test_how_a_condition_is_read():
     assert tf.parse("a and not (b or 1 of f_*)", ["a", "b", "f_1", "f_2"]) == (
         "and", [("block", "a"), ("not", ("or", [("block", "b"), ("or", [("block", "f_1"), ("block", "f_2")])]))])

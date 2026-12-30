@@ -121,6 +121,34 @@ def silenced_by(tree, can):
     return false(tree)
 
 
+def silencing_sets(tree, can, most=24):
+    """The same, kept apart: each entry is a set of blocks that silence the condition when all of them are made true together.
+    "not a" gives {a}, "not (a or b)" gives {a} and {b}, and "not (a and b)" gives the one set {a, b}."""
+    def true(t):
+        kind, rest = t
+        if kind == "block":
+            return [frozenset([rest])] if can(rest) else []
+        if kind == "not":
+            return false(rest)
+        found = [true(x) for x in rest]
+        if kind == "or":
+            return [f for one in found for f in one][:most]
+        sets = [frozenset()] if found else []
+        for one in found:                                              # every part has to be made true: one way of each, together
+            sets = [a | b for a in sets for b in one][:most]
+        return sets
+
+    def false(t):
+        kind, rest = t
+        if kind == "block":
+            return []
+        if kind == "not":
+            return true(rest)
+        return [f for x in rest for f in false(x)][:most]
+
+    return list(dict.fromkeys(false(tree)))
+
+
 def _typed_only(body, more=()):
     """True where this alternative of a block can be made true by adding text to a command or a script and by nothing else.
     `more` allows further ways: "program" (the attack runs the program the block names), "parent" (the text is in the
